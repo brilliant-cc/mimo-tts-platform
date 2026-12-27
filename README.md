@@ -33,7 +33,7 @@
 **Prerequisites:** Python >= 3.11, Node.js >= 18
 
 ```bash
-git@github.com:brilliant-cc/mimo-tts-platform.git
+git clone git@github.com:brilliant-cc/mimo-tts-platform.git mimo
 cd mimo
 ```
 
