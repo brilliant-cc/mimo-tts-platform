@@ -83,7 +83,10 @@ async def update_voice_profile(
     user_id: int = Depends(get_current_user),
 ):
     service = VoiceService(db)
-    result = await service.update_profile(profile_id, **body.model_dump(exclude_unset=True))
+    try:
+        result = await service.update_profile(profile_id, **body.model_dump(exclude_unset=True))
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     if not result:
         raise HTTPException(status_code=404, detail="Voice profile not found")
     await db.commit()
@@ -97,7 +100,10 @@ async def delete_voice_profile(
     user_id: int = Depends(get_current_user),
 ):
     service = VoiceService(db)
-    deleted = await service.delete_profile(profile_id)
+    try:
+        deleted = await service.delete_profile(profile_id)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     if not deleted:
         raise HTTPException(status_code=404, detail="Voice profile not found")
     audit = AuditService(db)

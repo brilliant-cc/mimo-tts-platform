@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tts", tags=["TTS"])
 
 
-def _dispatch_generation(task_id: int, enable_fallback: bool = True) -> None:
+def _dispatch_generation(task_id: int, enable_fallback: bool = False) -> None:  # deprecated no-op
     """Dispatch TTS generation to Celery or background thread."""
     if settings.CELERY_ENABLED:
         try:
@@ -101,7 +101,7 @@ async def retry_task(
         raise HTTPException(status_code=404, detail=str(e))
 
     await db.commit()
-    _dispatch_generation(result["task_id"], enable_fallback=not (body and body.force_fallback))
+    _dispatch_generation(result["task_id"])
 
     return ApiResponse(data=TaskActionResponse(**result))
 

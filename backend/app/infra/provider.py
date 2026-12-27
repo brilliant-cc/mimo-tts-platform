@@ -17,8 +17,25 @@ _MODEL_MAP = {
     "MiMo-V2.5-TTS": "mimo-v2.5-tts",
     "MiMo-V2.5-TTS-VoiceDesign": "mimo-v2.5-tts-voicedesign",
     "MiMo-V2.5-TTS-VoiceClone": "mimo-v2.5-tts-voiceclone",
-    "MiMo-V2-TTS": "mimo-v2-tts",
 }
+
+# mimo-v2-tts was retired by Xiaomi on 2026-06-30; its official replacement
+# is mimo-v2.5-tts. Legacy model codes are canonicalised to the replacement
+# so no code path can call the retired model name.
+_DEPRECATED_MODEL_ALIASES = {
+    "MiMo-V2-TTS": "MiMo-V2.5-TTS",
+    "mimo-v2-tts": "MiMo-V2.5-TTS",
+}
+
+
+def canonical_model_code(model_code: str) -> str:
+    """Map retired model codes to their official replacement."""
+    return _DEPRECATED_MODEL_ALIASES.get(model_code, model_code)
+
+
+def resolve_api_model(model_code: str) -> str:
+    canonical = canonical_model_code(model_code)
+    return _MODEL_MAP.get(canonical, canonical.lower())
 
 _VOICE_SAMPLE_TEXT = "你好，这是一段用于创建音色的测试语音。"
 
@@ -85,7 +102,9 @@ class MiMoProviderAdapter(AbstractProviderAdapter):
         self.endpoint_url = self._resolve_endpoint_url(settings.MIMO_API_BASE)
         self.client = httpx.AsyncClient(
             headers={
-                "api-key": settings.MIMO_API_KEY,
+                # MiMo exposes an OpenAI-compatible endpoint; its SDK sends
+                # the key as a Bearer token in the Authorization header.
+                "Authorization": f"Bearer {settings.MIMO_API_KEY}",
                 "Content-Type": "application/json",
             },
             timeout=120.0,
@@ -116,7 +135,7 @@ class MiMoProviderAdapter(AbstractProviderAdapter):
         return urlunsplit((parsed.scheme, parsed.netloc, final_path, "", ""))
 
     def _resolve_model(self, model_code: str) -> str:
-        return _MODEL_MAP.get(model_code, model_code.lower())
+        return resolve_api_model(model_code)
 
     async def create_tts(
         self, text: str, voice_id: str, model_code: str, **params

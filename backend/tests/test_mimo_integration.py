@@ -114,7 +114,7 @@ async def test_real_mimo_tts_short_text(integration_client: AsyncClient):
             "text": "你好，这是一段真实 MiMo 集成测试。",
             "model_code": "MiMo-V2.5-TTS",
             "output_format": "wav",
-            "enable_fallback": True,
+            "enable_fallback": False,  # mimo-v2-tts fallback retired 2026-06-30
         },
     )
     assert resp.status_code == 200
@@ -141,7 +141,7 @@ async def test_real_mimo_tts_long_text(integration_client: AsyncClient):
             "text": text,
             "model_code": "MiMo-V2.5-TTS",
             "output_format": "wav",
-            "enable_fallback": True,
+            "enable_fallback": False,  # mimo-v2-tts fallback retired 2026-06-30
         },
     )
     assert resp.status_code == 200

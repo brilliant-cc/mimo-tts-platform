@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.routers import metrics, tts, voice_profile
+from app.services.preset_voices import seed_preset_voices
 from app.services.voice_service import recover_processing_voice_jobs
 
 # Ensure storage directory exists before mounting StaticFiles
@@ -17,6 +18,12 @@ Path(settings.LOCAL_STORAGE_PATH).mkdir(parents=True, exist_ok=True)
 async def lifespan(app: FastAPI):
     # Ensure storage directory exists
     Path(settings.LOCAL_STORAGE_PATH).mkdir(parents=True, exist_ok=True)
+    try:
+        seeded = await seed_preset_voices()
+        if any(seeded.values()):
+            print(f"[preset-voices] seed result: {seeded}")
+    except Exception as exc:  # e.g. tables not migrated yet
+        print(f"[preset-voices] seed skipped: {exc!r}")
     recovered = recover_processing_voice_jobs()
     if recovered:
         print(f"[voice-recovery] redispatched processing voice jobs: {recovered}")

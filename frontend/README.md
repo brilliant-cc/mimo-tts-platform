@@ -73,6 +73,15 @@ npm run lint
 npm run build
 ```
 
+## 当前验证状态
+
+截至 2026-12-27：
+
+- `npm run lint`：0 errors / 0 warnings。
+- `npm run build`：通过。
+- `workspace/page.tsx`、`NicknamePrompt.tsx`、`VoiceCloneTab.tsx` 已修复 React/Next.js 状态初始化和 effect 依赖问题。
+- `StyleControls.tsx` 已修复 JSX 文本中的引号转义问题。
+
 ## HTTPS 模式
 
 音频录制需要 HTTPS 环境。项目内置 HTTPS 服务器：

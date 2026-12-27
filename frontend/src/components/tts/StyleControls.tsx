@@ -212,7 +212,7 @@ export function StyleControls({
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         />
         <p className="mt-1 text-xs text-gray-400">
-          想要更自然，尽量写成一句完整要求，而不是只写"温柔""正式"这类单词。
+          想要更自然，尽量写成一句完整要求，而不是只写“温柔”“正式”这类单词。
         </p>
       </div>
 

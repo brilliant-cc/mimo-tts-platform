@@ -1,4 +1,9 @@
-"""Phase 4 end-to-end tests: VoiceClone, Consent/Audit, Metrics."""
+"""Phase 4 end-to-end tests: VoiceClone, Consent/Audit, Metrics.
+
+Clone flow is auto-approved: creation returns status=processing and
+risk_status=approved, and the background job runs immediately.
+Approve/reject endpoints only act on legacy pending records.
+"""
 import asyncio
 import uuid
 
@@ -13,7 +18,7 @@ def _uid():
 
 @pytest.mark.anyio
 async def test_create_voice_clone(client):
-    """Create a clone request → status=pending_review, risk_status=pending."""
+    """Create a clone request → auto-approved, status=processing."""
     resp = await client.post("/api/v1/voice-profiles/clone", json={
         "name": f"clone_{_uid()}",
         "source_audio_url": "https://example.com/voice.wav",
@@ -22,15 +27,19 @@ async def test_create_voice_clone(client):
     })
     assert resp.status_code == 200
     data = resp.json()["data"]
-    assert data["status"] == "pending_review"
-    assert data["risk_status"] == "pending"
+    assert data["status"] == "processing"
+    assert data["risk_status"] == "approved"
 
 
-# ── Voice Clone: approve → active ────────────────────────────────────────────
+# ── Voice Clone: auto-approved → active ─────────────────────────────────────
 
 @pytest.mark.anyio
-async def test_approve_clone(client):
-    """Approve a clone request → background execution → status=active."""
+async def test_clone_auto_approved_completes(client):
+    """Auto-approved clone runs in background → status=active.
+
+    Approving an already auto-approved clone is a no-op 404 because there
+    is no pending review record.
+    """
     resp = await client.post("/api/v1/voice-profiles/clone", json={
         "name": f"approve_{_uid()}",
         "source_audio_url": "https://example.com/voice.wav",
@@ -42,8 +51,7 @@ async def test_approve_clone(client):
     resp = await client.post(f"/api/v1/voice-profiles/{pid}/clone/approve", json={
         "review_note": "Looks good",
     })
-    assert resp.status_code == 200
-    assert resp.json()["data"]["status"] == "processing"
+    assert resp.status_code == 404
 
     # Wait for background clone to complete
     for _ in range(20):
@@ -58,11 +66,11 @@ async def test_approve_clone(client):
     assert detail["provider_voice_id"].startswith("mock_clone_")
 
 
-# ── Voice Clone: reject ──────────────────────────────────────────────────────
+# ── Voice Clone: reject on auto-approved → 404 ───────────────────────────────
 
 @pytest.mark.anyio
-async def test_reject_clone(client):
-    """Reject a clone request → status=rejected."""
+async def test_reject_auto_approved_clone_returns_404(client):
+    """Reject only applies to legacy pending records; auto-approved → 404."""
     resp = await client.post("/api/v1/voice-profiles/clone", json={
         "name": f"reject_{_uid()}",
         "source_audio_url": "https://example.com/voice.wav",
@@ -74,9 +82,15 @@ async def test_reject_clone(client):
     resp = await client.post(f"/api/v1/voice-profiles/{pid}/clone/reject", json={
         "review_note": "Insufficient proof",
     })
-    assert resp.status_code == 200
-    assert resp.json()["data"]["status"] == "rejected"
-    assert resp.json()["data"]["risk_status"] == "rejected"
+    assert resp.status_code == 404
+
+    # The clone itself still completes normally in the background.
+    for _ in range(20):
+        await asyncio.sleep(0.3)
+        resp = await client.get(f"/api/v1/voice-profiles/{pid}")
+        if resp.json()["data"]["status"] not in ("processing",):
+            break
+    assert resp.json()["data"]["status"] == "active"
 
 
 # ── Voice Clone: source detail ───────────────────────────────────────────────
@@ -97,7 +111,7 @@ async def test_clone_source_detail(client):
     src = resp.json()["data"]
     assert src["voice_profile_id"] == pid
     assert src["consent_type"] == "self"
-    assert src["risk_status"] == "pending"
+    assert src["risk_status"] == "approved"
 
 
 # ── Consent proof upload ─────────────────────────────────────────────────────
@@ -141,7 +155,7 @@ async def test_clone_invalid_consent_type(client):
 
 @pytest.mark.anyio
 async def test_audit_logs_created(client):
-    """Clone create + approve should produce audit log entries."""
+    """Clone create should produce a consent audit log entry."""
     resp = await client.post("/api/v1/voice-profiles/clone", json={
         "name": f"audit_{_uid()}",
         "source_audio_url": "https://example.com/voice.wav",
@@ -149,10 +163,6 @@ async def test_audit_logs_created(client):
         "consent_statement": "I own this voice",
     })
     pid = resp.json()["data"]["voice_profile_id"]
-
-    await client.post(f"/api/v1/voice-profiles/{pid}/clone/approve", json={
-        "review_note": "Approved",
-    })
 
     resp = await client.get("/api/v1/voice-profiles/audit-logs", params={
         "entity_type": "voice_clone_source",

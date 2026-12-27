@@ -86,7 +86,11 @@ export function VoiceListTab() {
             onToggle={() =>
               setExpandedId((current) => (current === profile.id ? null : profile.id))
             }
-            onDelete={() => void handleDelete(profile.id)}
+            onDelete={
+              profile.profile_type === "system"
+                ? undefined
+                : () => void handleDelete(profile.id)
+            }
           />
           {expandedId === profile.id && (
             <VoiceDetailPanel

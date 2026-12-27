@@ -62,7 +62,7 @@ export function VoiceSelector({
       onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}
       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
     >
-      <option value="">默认音色</option>
+      <option value="">默认音色（冰糖）</option>
       {typeOrder.map((type) => {
         const items = grouped[type];
         if (!items || items.length === 0) return null;

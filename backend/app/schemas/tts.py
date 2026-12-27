@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class CreateTTSRequest(BaseModel):
@@ -14,7 +14,17 @@ class CreateTTSRequest(BaseModel):
     volume: float | None = None
     emotion: str | None = None
     output_format: str = "wav"
-    enable_fallback: bool = True
+    # Deprecated no-op: the old mimo-v2-tts fallback model was retired
+    # 2026-06-30. Kept so existing clients do not break; never enables a
+    # fallback call.
+    enable_fallback: bool = False
+
+    @field_validator("model_code", mode="before")
+    @classmethod
+    def _canonicalise_model_code(cls, value):
+        from app.infra.provider import canonical_model_code
+
+        return canonical_model_code(value) if isinstance(value, str) else value
 
 
 class TaskCreated(BaseModel):
@@ -66,6 +76,8 @@ class TaskListItem(BaseModel):
 
 
 class RetryTaskRequest(BaseModel):
+    # Deprecated no-op (retired mimo-v2-tts fallback); retry always uses
+    # the current V2.5 model family.
     force_fallback: bool = False
 
 

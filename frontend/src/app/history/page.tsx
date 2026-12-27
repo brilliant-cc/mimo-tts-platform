@@ -22,7 +22,6 @@ const STATUS_OPTIONS = [
 const MODEL_OPTIONS = [
   { value: "", label: "全部模型" },
   { value: "MiMo-V2.5-TTS", label: "MiMo-V2.5-TTS" },
-  { value: "MiMo-V2-TTS", label: "MiMo-V2-TTS" },
 ];
 
 const PAGE_SIZE = 10;

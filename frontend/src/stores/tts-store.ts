@@ -85,7 +85,7 @@ export const useTTSStore = create<TTSState>((set, get) => ({
         style_prompt: stylePrompt || undefined,
         speed,
         output_format: outputFormat,
-        enable_fallback: true,
+        enable_fallback: false, // deprecated no-op: mimo-v2-tts retired 2026-06-30
       });
 
       // Poll for completion

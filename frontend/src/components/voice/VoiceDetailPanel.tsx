@@ -228,7 +228,7 @@ export function VoiceDetailPanel({
                 <Volume2 className="h-3.5 w-3.5" />
                 {previewLoading ? "生成中..." : "试听"}
               </button>
-              {detail.is_public === 1 ? (
+              {detail.profile_type === "system" ? null : detail.is_public === 1 ? (
                 <button
                   onClick={() => void handleTogglePublish(false)}
                   disabled={publishing}
@@ -249,7 +249,7 @@ export function VoiceDetailPanel({
               ) : null}
             </>
           )}
-          {!editing && detail.status === "active" && (
+          {!editing && detail.status === "active" && detail.profile_type !== "system" && (
             <button
               onClick={() => setEditing(true)}
               className="rounded-lg border px-3 py-2 text-xs text-gray-600 hover:bg-white"

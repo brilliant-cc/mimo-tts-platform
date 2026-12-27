@@ -48,10 +48,10 @@ export function VoiceCloneTab({ embedded = false, initialAudioUrl }: VoiceCloneT
   const [profiles, setProfiles] = useState<VoiceProfileItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [showForm, setShowForm] = useState(embedded);
+  const [showForm, setShowForm] = useState(embedded || Boolean(initialAudioUrl));
   const [form, setForm] = useState({
     name: "",
-    source_audio_url: "",
+    source_audio_url: initialAudioUrl ?? "",
     text: "",
     one_time_only: true,
   });
@@ -66,7 +66,7 @@ export function VoiceCloneTab({ embedded = false, initialAudioUrl }: VoiceCloneT
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioFileName, setAudioFileName] = useState("");
   const [audioFileSize, setAudioFileSize] = useState(0);
-  const [showAdvancedUrl, setShowAdvancedUrl] = useState(false);
+  const [showAdvancedUrl, setShowAdvancedUrl] = useState(Boolean(initialAudioUrl));
 
   const [recording, setRecording] = useState(false);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -120,13 +120,6 @@ export function VoiceCloneTab({ embedded = false, initialAudioUrl }: VoiceCloneT
     };
   }, []);
 
-  useEffect(() => {
-    if (initialAudioUrl) {
-      setShowAdvancedUrl(true);
-      setForm((current) => ({ ...current, source_audio_url: initialAudioUrl }));
-      setShowForm(true);
-    }
-  }, [initialAudioUrl]);
 
   const refreshProfiles = async () => {
     setLoading(true);
@@ -324,7 +317,7 @@ export function VoiceCloneTab({ embedded = false, initialAudioUrl }: VoiceCloneT
           style_prompt: CLONE_DEFAULT_STYLE,
           speed: 0.9,
           output_format: "wav",
-          enable_fallback: true,
+          enable_fallback: false, // deprecated no-op: mimo-v2-tts retired 2026-06-30
         });
 
         const finalTask = await waitForTask(created.task_id);

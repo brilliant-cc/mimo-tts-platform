@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infra.provider import canonical_model_code
 from app.infra.text_segmentation import segment_text
 from app.models.provider_call_log import ProviderCallLog
 from app.models.tts_task import TTSTask
@@ -153,7 +154,9 @@ class TTSService:
             request_id=f"retry_{original.request_id}_{int(datetime.now(timezone.utc).timestamp())}",
             task_type=original.task_type,
             status="queued",
-            model_code="MiMo-V2-TTS" if force_fallback else original.model_code,
+            # force_fallback is a deprecated no-op: mimo-v2-tts was retired
+            # 2026-06-30, retries always run on the V2.5 replacement.
+            model_code=canonical_model_code(original.model_code),
             voice_profile_id=original.voice_profile_id,
             input_text=original.input_text,
             normalized_text=original.normalized_text,
@@ -164,7 +167,7 @@ class TTSService:
             volume=original.volume,
             emotion=original.emotion,
             output_format=original.output_format,
-            fallback_used=1 if force_fallback else 0,
+            fallback_used=0,
         )
         self.db.add(new_task)
         await self.db.flush()

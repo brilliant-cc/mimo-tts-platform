@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Lock, Thread
 
 import httpx
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
@@ -223,26 +223,42 @@ def _execute_voice_design(profile_id: int):
             model_code=profile.model_code,
         ))
 
-        profile.provider_voice_id = result["provider_voice_id"]
-        profile.status = result.get("status", "active")
-
         audio_data = _run_async(provider.get_design_audio_data(result["provider_voice_id"]))
+        audio_url = None
         if audio_data:
             storage = get_storage_service()
             key = f"audio/design/{profile_id}/{_uuid.uuid4().hex}.wav"
-            profile.audio_url = _run_async(storage.upload(key, audio_data, content_type="audio/wav"))
+            audio_url = _run_async(storage.upload(key, audio_data, content_type="audio/wav"))
 
+        # Conditional update: only a still-processing profile may become
+        # active. If it was deleted (disabled) while the provider call was
+        # in flight, rowcount is 0 and the delete wins — a late background
+        # completion must not resurrect it.
+        values = {
+            "provider_voice_id": result["provider_voice_id"],
+            "status": result.get("status", "active"),
+        }
+        if audio_url:
+            values["audio_url"] = audio_url
+        updated = session.execute(
+            update(VoiceProfile)
+            .where(VoiceProfile.id == profile_id, VoiceProfile.status == "processing")
+            .values(**values)
+        )
         session.commit()
-        logger.info(f"VoiceProfile {profile_id} design succeeded: {profile.provider_voice_id}")
+        if updated.rowcount == 0:
+            logger.info("VoiceProfile %s design finished after delete; keeping disabled", profile_id)
+            return
+        logger.info(f"VoiceProfile {profile_id} design succeeded: {result['provider_voice_id']}")
 
     except Exception as exc:
         session.rollback()
         try:
-            profile = session.execute(
-                select(VoiceProfile).where(VoiceProfile.id == profile_id)
-            ).scalar_one_or_none()
-            if profile:
-                profile.status = "rejected"
+            session.execute(
+                update(VoiceProfile)
+                .where(VoiceProfile.id == profile_id, VoiceProfile.status == "processing")
+                .values(status="rejected")
+            )
             session.commit()
         except Exception:
             session.rollback()
@@ -273,32 +289,52 @@ def _execute_voice_clone(profile_id: int):
             return
 
         provider = get_provider_adapter(profile.model_code)
-        normalized_source = _run_async(_normalize_clone_audio_source(source.source_audio_url))
+        if settings.PROVIDER_MODE == "mimo":
+            normalized_source = _run_async(_normalize_clone_audio_source(source.source_audio_url))
+        else:
+            # Mock mode must stay fully offline: do not fetch/convert the
+            # source audio, the mock provider ignores its contents.
+            normalized_source = source.source_audio_url
         result = _run_async(provider.create_voice_clone(
             source_audio_url=normalized_source,
             model_code=profile.model_code,
         ))
 
-        profile.provider_voice_id = result["provider_voice_id"]
-        profile.status = result.get("status", "active")
-        source.risk_status = "approved"
+        # Conditional update so a delete during execution wins (see design).
+        updated = session.execute(
+            update(VoiceProfile)
+            .where(VoiceProfile.id == profile_id, VoiceProfile.status == "processing")
+            .values(
+                provider_voice_id=result["provider_voice_id"],
+                status=result.get("status", "active"),
+            )
+        )
+        if updated.rowcount == 0:
+            session.rollback()
+            logger.info("VoiceProfile %s clone finished after delete; keeping disabled", profile_id)
+            return
+        session.execute(
+            update(VoiceCloneSource)
+            .where(VoiceCloneSource.voice_profile_id == profile_id)
+            .values(risk_status="approved")
+        )
         session.commit()
-        logger.info(f"VoiceProfile {profile_id} clone succeeded: {profile.provider_voice_id}")
+        logger.info(f"VoiceProfile {profile_id} clone succeeded: {result['provider_voice_id']}")
 
     except Exception as exc:
         session.rollback()
         try:
-            profile = session.execute(
-                select(VoiceProfile).where(VoiceProfile.id == profile_id)
-            ).scalar_one_or_none()
-            if profile:
-                profile.status = "rejected"
-            source = session.execute(
-                select(VoiceCloneSource).where(VoiceCloneSource.voice_profile_id == profile_id)
-            ).scalar_one_or_none()
-            if source:
-                source.risk_status = "rejected"
-                source.review_note = str(exc)[:1000]
+            updated = session.execute(
+                update(VoiceProfile)
+                .where(VoiceProfile.id == profile_id, VoiceProfile.status == "processing")
+                .values(status="rejected")
+            )
+            if updated.rowcount:
+                session.execute(
+                    update(VoiceCloneSource)
+                    .where(VoiceCloneSource.voice_profile_id == profile_id)
+                    .values(risk_status="rejected", review_note=str(exc)[:1000])
+                )
             session.commit()
         except Exception:
             session.rollback()
@@ -350,6 +386,7 @@ class VoiceService:
                 "language_hint": p.language_hint,
                 "status": p.status,
                 "is_public": p.is_public,
+                "audio_url": p.audio_url,
             }
             for p in profiles
         ]
@@ -373,6 +410,7 @@ class VoiceService:
             "language_hint": p.language_hint,
             "status": p.status,
             "is_public": p.is_public,
+            "audio_url": p.audio_url,
             "created_at": p.created_at,
             "updated_at": p.updated_at,
         }
@@ -384,6 +422,8 @@ class VoiceService:
         profile = result.scalar_one_or_none()
         if not profile:
             return None
+        if profile.profile_type == "system":
+            raise PermissionError("System preset voices cannot be modified")
 
         allowed = {"name", "description", "gender_hint", "age_hint", "language_hint", "is_public"}
         for key, value in fields.items():
@@ -407,6 +447,8 @@ class VoiceService:
         profile = result.scalar_one_or_none()
         if not profile:
             return False
+        if profile.profile_type == "system":
+            raise PermissionError("System preset voices cannot be deleted")
 
         profile.status = "disabled"
         await self.db.flush()

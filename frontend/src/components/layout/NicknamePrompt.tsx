@@ -1,21 +1,21 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { getNickname, setNickname } from "@/services/userIdentity";
 
-export function NicknamePrompt() {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
+const subscribe = () => () => {};
+const getServerSnapshot = () => false;
+const getClientSnapshot = () => true;
 
-  useEffect(() => {
-    if (!getNickname()) setOpen(true);
-  }, []);
+export function NicknamePrompt() {
+  const isClient = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const [value, setValue] = useState("");
+  const open = isClient && !getNickname();
 
   const handleSubmit = () => {
     const name = value.trim();
     if (!name) return;
     setNickname(name);
-    setOpen(false);
     window.location.reload();
   };
 

@@ -1,5 +1,8 @@
 # 部署指南
 
+> **同步说明（2026-12-27）**：本地 lite/mock 和真实 MiMo provider 已验证；生产 Docker Compose、MySQL、Redis、Celery、Nginx/HTTPS 仍需按本指南单独复验。MiMo API Key 通过 `Authorization: Bearer <MIMO_API_KEY>` 使用，Key 只保存在未提交的环境变量文件中。
+
+
 ## 环境要求
 
 | 组件 | 版本要求 |

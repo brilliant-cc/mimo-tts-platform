@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   AudioLines,
@@ -36,23 +37,18 @@ const GENERATION_TABS = [
   },
 ] as const;
 
-export default function WorkspacePage() {
+function WorkspaceContent() {
+  const searchParams = useSearchParams();
+  const cloneAudioUrl = searchParams.get("cloneAudioUrl") || undefined;
   const store = useTTSStore();
-  const [cloneAudioUrl, setCloneAudioUrl] = useState<string | undefined>(undefined);
-  const [activeTab, setActiveTab] = useState<"system" | "clone">("system");
+  const loadRecentTasks = useTTSStore((state) => state.loadRecentTasks);
+  const [activeTab, setActiveTab] = useState<"system" | "clone">(
+    cloneAudioUrl ? "clone" : "system",
+  );
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const nextCloneAudioUrl = params.get("cloneAudioUrl") || undefined;
-    setCloneAudioUrl(nextCloneAudioUrl);
-    void store.loadRecentTasks();
-  }, []);
-
-  useEffect(() => {
-    if (cloneAudioUrl) {
-      setActiveTab("clone");
-    }
-  }, [cloneAudioUrl]);
+    void loadRecentTasks();
+  }, [loadRecentTasks]);
 
   const handleGenerate = () => {
     if (!store.text.trim() || store.isGenerating) return;
@@ -289,8 +285,16 @@ export default function WorkspacePage() {
           </section>
         </div>
       ) : (
-        <VoiceCloneTab embedded initialAudioUrl={cloneAudioUrl} />
+        <VoiceCloneTab key={cloneAudioUrl ?? "clone"} embedded initialAudioUrl={cloneAudioUrl} />
       )}
     </div>
+  );
+}
+
+export default function WorkspacePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-slate-500">加载中...</div>}>
+      <WorkspaceContent />
+    </Suspense>
   );
 }

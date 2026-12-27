@@ -5,13 +5,13 @@
 - Project name: MiMo Multi-Model TTS Platform
 - Version: v0.1
 - Date: 2026-05-01
-- Scope: MVP + extensible design for `MiMo-V2.5-TTS`, `MiMo-V2.5-TTS-VoiceDesign`, `MiMo-V2.5-TTS-VoiceClone`, `MiMo-V2-TTS`
+- Scope: MVP + extensible design for `MiMo-V2.5-TTS`, `MiMo-V2.5-TTS-VoiceDesign`, and `MiMo-V2.5-TTS-VoiceClone` (the old `MiMo-V2-TTS` fallback is historical only)
 
 ## 2. Product Goals
 
 ### 2.1 Background
 
-The project aims to build a multi-model speech generation platform instead of a single TTS caller. The platform should provide a unified product experience and unified backend orchestration for standard TTS, voice design, voice clone, and fallback generation.
+The project aims to build a multi-model speech generation platform instead of a single TTS caller. The platform should provide a unified product experience and unified backend orchestration for standard TTS, voice design, and voice clone. Historical fallback fields remain only for request compatibility.
 
 ### 2.2 Core Goals
 
@@ -25,7 +25,7 @@ The project aims to build a multi-model speech generation platform instead of a 
 The MVP focuses on:
 
 - `MiMo-V2.5-TTS` as the primary generation model
-- `MiMo-V2-TTS` as fallback
+- No retired-model fallback; legacy `MiMo-V2-TTS` input is canonicalized to `MiMo-V2.5-TTS`
 - Text input, voice selection, style control, generation, playback, download, history
 - Async task orchestration
 - Generation logs and failure tracking
@@ -57,7 +57,7 @@ Not in MVP:
 1. General TTS: `MiMo-V2.5-TTS`
 2. Voice design: `MiMo-V2.5-TTS-VoiceDesign`
 3. Authorized voice clone: `MiMo-V2.5-TTS-VoiceClone`
-4. Stable fallback: `MiMo-V2-TTS`
+4. Legacy compatibility: `MiMo-V2-TTS` input maps to `MiMo-V2.5-TTS`; no fallback request is sent
 
 ### 4.2 MVP Features
 
@@ -97,7 +97,7 @@ Not in MVP:
 4. Frontend submits a generation request.
 5. Backend validates parameters and creates a TTS task.
 6. Orchestrator routes to the selected model.
-7. If primary model fails and fallback is enabled, backend retries on `MiMo-V2-TTS`.
+7. If the primary model fails, the task fails with the provider error; `enable_fallback` is retained as a compatibility no-op because `MiMo-V2-TTS` is retired.
 8. Audio is stored in object storage.
 9. Task status becomes `succeeded` or `failed`.
 10. Frontend displays player, download URL, metadata, and history.
@@ -166,7 +166,7 @@ Not in MVP:
 - Character count
 - Audio duration
 - Failure reason
-- Fallback usage count
+- Legacy compatibility flag usage (optional)
 - Estimated cost
 
 ## 7. Non-Functional Requirements
@@ -181,7 +181,7 @@ Not in MVP:
 
 - Idempotent task creation with client request ID
 - Retry mechanism for transient provider failures
-- Fallback path for primary model failure
+- Clear failure reporting for provider errors; no retired-model fallback
 
 ### 7.3 Security
 
@@ -251,7 +251,7 @@ TTS Application Service
     |
 MiMo Provider Adapters
     |
-MiMo-V2.5-TTS / VoiceDesign / VoiceClone / MiMo-V2-TTS
+MiMo-V2.5-TTS / MiMo-V2.5-TTS-VoiceDesign / MiMo-V2.5-TTS-VoiceClone
     |
 MySQL / PostgreSQL + Redis + Object Storage
 ```
@@ -282,7 +282,7 @@ MySQL / PostgreSQL + Redis + Object Storage
 
 - Resolve model from request
 - Validate capability compatibility
-- Select fallback strategy
+- Canonicalize legacy model aliases; do not route to retired models
 
 #### Provider Adapter
 
@@ -825,8 +825,9 @@ Response:
 
 ### 13.1 MVP Strategy
 
-- If `model_code = MiMo-V2.5-TTS`, use it as primary.
-- If provider call fails with retryable error and `enable_fallback = true`, switch to `MiMo-V2-TTS`.
+- If `model_code = MiMo-V2.5-TTS`, use it as the primary model.
+- Canonicalize legacy `MiMo-V2-TTS` input to `MiMo-V2.5-TTS`.
+- Do not call the retired model as fallback; `enable_fallback` is a compatibility no-op.
 - If `voice_profile_id` belongs to `designed` or `cloned`, route to its associated model family.
 
 ### 13.2 Future Strategy
@@ -865,7 +866,7 @@ Response:
 ### Phase 2: Reliability
 
 1. Add async queue
-2. Add retry and fallback
+2. Add retry and clear provider error handling
 3. Add provider logs
 4. Add history list and download
 
@@ -909,13 +910,23 @@ frontend/
 
 1. User can submit text and create a task successfully.
 2. User can select `MiMo-V2.5-TTS` and get playable audio.
-3. When primary model fails, the system can fallback to `MiMo-V2-TTS` if enabled.
+3. When the primary model fails, the system records the failure; it does not call the retired model.
 4. User can query task status and view history.
 5. User can play and download generated audio.
-6. System records provider latency, errors, and fallback usage.
+6. System records provider latency, errors, and provider failures.
 
 ## 18. Notes
 
-- Confirm actual MiMo provider parameter names before coding adapters.
+- MiMo provider parameters and Bearer authentication have been verified in the adapter.
 - Keep provider adapters isolated from business service logic.
 - Do not expose clone capability publicly before compliance workflow is ready.
+
+
+## 19. Implementation status (2026-12-27)
+
+This PRD contains the original product design plus the current implementation clarification:
+
+- The async task model, 2,500-character segmentation, provider adapter, preset voices, lite mode, and V2.5 model routing are implemented.
+- MiMo authentication uses `Authorization: Bearer <MIMO_API_KEY>`.
+- The retired `mimo-v2-tts` model is not called. Legacy model codes map to V2.5 and fallback flags are compatibility no-ops.
+- Local frontend/backend verification is complete; production MySQL/Celery/Redis/Docker deployment remains a separate acceptance task.

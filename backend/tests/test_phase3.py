@@ -55,8 +55,10 @@ async def test_create_task_short_text(client):
 @pytest.mark.anyio
 async def test_create_task_long_text_segments(client):
     """Long text should be segmented into multiple segments."""
-    # Generate text > 500 chars to trigger segmentation
-    long_text = "这是一段很长的测试文本，用于验证分段功能是否正常工作。" * 50
+    # Segmentation threshold is 2500 chars (text_segmentation.py);
+    # 27 chars * 120 = 3240 chars, so this must split into 2 segments.
+    long_text = "这是一段很长的测试文本，用于验证分段功能是否正常工作。" * 120
+    assert len(long_text) > 2500
     rid = f"req_{_unique_id()}"
     resp = await client.post("/api/v1/tts/tasks", json={
         "request_id": rid,
@@ -243,10 +245,13 @@ async def test_voice_profile_delete(client):
     resp = await client.delete(f"/api/v1/voice-profiles/{pid}")
     assert resp.status_code == 200
 
-    # Verify it's disabled
-    resp = await client.get(f"/api/v1/voice-profiles/{pid}")
-    assert resp.status_code == 200
-    assert resp.json()["data"]["status"] == "disabled"
+    # Verify it's disabled, and stays disabled after the background design
+    # job settles (a late completion must not resurrect a deleted profile).
+    for _ in range(4):
+        await asyncio.sleep(0.3)
+        resp = await client.get(f"/api/v1/voice-profiles/{pid}")
+        assert resp.status_code == 200
+        assert resp.json()["data"]["status"] == "disabled"
 
 
 # ── Voice Profile: list ──────────────────────────────────────────────────────

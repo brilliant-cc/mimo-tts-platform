@@ -22,6 +22,17 @@
 }
 ```
 
+## 鉴权与当前验证
+
+真实 MiMo provider 使用：
+
+```http
+Authorization: Bearer <MIMO_API_KEY>
+Content-Type: application/json
+```
+
+API Key 只应存放在 `backend/.env` 或部署环境的 secret 中，不要放入请求示例、文档或 Git。2026-12-27 已验证 `/health`、预置音色、lite/mock 异步 TTS 以及真实 `mimo-v2.5-tts` 调用；后端测试结果为 **35 passed / 4 skipped**。
+
 ## TTS 任务
 
 ### 创建任务
@@ -39,7 +50,7 @@
   "style_prompt": "温和、自然、适合讲解",
   "speed": 0.9,
   "output_format": "mp3",
-  "enable_fallback": true
+  "enable_fallback": false
 }
 ```
 
@@ -54,7 +65,7 @@
 | `style_prompt` | string | 否 | 风格描述，支持导演模式格式 `[角色]...[场景]...[指令]...` |
 | `speed` | float | 否 | 语速，范围 0.5 ~ 2.0 |
 | `output_format` | string | 否 | 输出格式：`mp3` 或 `wav`，默认 `mp3` |
-| `enable_fallback` | bool | 否 | 是否允许降级到备用模型，默认 `true` |
+| `enable_fallback` | bool | 否 | 已弃用 no-op：`mimo-v2-tts` 已于 2026-06-30 停用，不再有 fallback，传任何值都不会触发降级调用 |
 
 返回：
 
@@ -124,6 +135,8 @@
 }
 ```
 
+`force_fallback` 为已弃用 no-op（`mimo-v2-tts` 已停用），重试始终使用 V2.5 模型。
+
 ### 取消任务
 
 `POST /api/v1/tts/tasks/{task_id}/cancel`
@@ -161,7 +174,7 @@
 返回行为：
 
 - `status="disabled"` 的音色不会出现
-- 系统音色（`profile_type=system`）对所有用户可见
+- 系统音色（`profile_type=system`）对所有用户可见；8 个官方预置音色（冰糖、茉莉、苏打、白桦、Mia、Chloe、Milo、Dean）由后端启动时自动种子，普通用户对系统音色的 PATCH/DELETE 返回 403
 - 用户可以看到自己创建的设计音色（无论是否发布）
 - 其他用户发布的音色（`is_public=1`）也可见
 - 未发布的克隆音色不在列表中返回（前端通过 localStorage 管理）
@@ -347,7 +360,7 @@
 
 `POST /api/v1/voice-profiles/{profile_id}/clone/approve`
 
-当前内部使用场景下，克隆创建通常直接进入执行，不强依赖审批。
+克隆创建即自动通过（`risk_status=approved`）并直接进入执行；approve/reject 仅对历史遗留的 pending 记录有效，对自动通过的克隆返回 404。
 
 ### 6. 拒绝克隆申请
 
@@ -392,7 +405,7 @@
 | `MiMo-V2.5-TTS` | 主模型，效果最好 |
 | `MiMo-V2.5-TTS-VoiceDesign` | 音色设计模型 |
 | `MiMo-V2.5-TTS-VoiceClone` | 音色克隆模型 |
-| `MiMo-V2-TTS` | 降级备用模型 |
+| ~~`MiMo-V2-TTS`~~ | 已停用（2026-06-30），传入会自动映射为 `MiMo-V2.5-TTS` |
 
 ## 状态值
 

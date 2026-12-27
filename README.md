@@ -4,7 +4,7 @@
 
 ## Features
 
-- **预置音色** — 8 个官方音色（中文 4 + 英文 4），开箱即用
+- **预置音色** — 8 个官方音色（中文：冰糖、茉莉、苏打、白桦；英文：Mia、Chloe、Milo、Dean），后端启动时自动幂等种子到数据库，开箱即用；系统音色对所有用户可见，普通用户不可删除/改名。不选音色时走 provider 默认音色（中文集群为冰糖）
 - **音色克隆** — 上传音频或浏览器录音，克隆后直接生成
 - **音色设计** — 通过文字描述 AI 生成全新音色
 - **风格控制** — 内联标签 `(开心)` `(东北话)` `(唱歌)`、导演模式、自然语言描述
@@ -77,7 +77,7 @@ docker compose exec backend alembic upgrade head
 
 ### 云服务器
 
-详见 [docs/cloud-deployment.md](docs/cloud-deployment.md)。
+详见 [docs/deployment.md](docs/deployment.md)。
 
 ## Project Structure
 
@@ -110,7 +110,38 @@ cd backend
 python -m pytest tests -q          # 单元测试 (SQLite + mock)
 ```
 
-真实 MiMo 集成测试需配置 `MIMO_API_KEY`，详见 [docs/development.md](docs/development.md)。
+最新本地验证（2026-12-27）：后端 **35 passed / 4 skipped**；前端 `npm run lint` 为 **0 errors / 0 warnings**，`npm run build` 通过。
+
+### Lite/mock 回归测试（不调用真实 API）
+
+```powershell
+cd D:\mimo\backend
+.\.venv\Scripts\Activate.ps1
+python -m pytest tests -q
+```
+
+### 真实 MiMo API 测试（会消耗 API 配额）
+
+确保 `backend/.env` 中已配置 `PROVIDER_MODE=mimo`、`MIMO_API_BASE` 和 `MIMO_API_KEY`。不要把 Key 写入命令、README 或 Git。建议先只跑短文本测试：
+
+```powershell
+cd D:\mimo\backend
+.\.venv\Scripts\Activate.ps1
+$env:RUN_REAL_MIMO_TESTS = "true"
+python -m pytest tests/test_mimo_integration.py -k "short_text" -vv -s
+```
+
+短文本通过后，可单独测试长文本（会产生多段真实模型请求）：
+
+```powershell
+python -m pytest tests/test_mimo_integration.py -k "long_text" -vv -s
+```
+
+真实集成测试默认跳过。**目前不要直接运行整份 `test_mimo_integration.py`**：音色克隆用例需要 `backend/test_audio.wav`，且其审批预期尚未同步到当前自动通过实现。前端网页实测时，先按 [docs/development.md](docs/development.md) 启动真实模式后端，再在 `frontend` 目录运行 `npm run dev`。
+
+> 鉴权说明：真实 MiMo 请求统一使用 `Authorization: Bearer <MIMO_API_KEY>`；Key 只保存在本地环境变量中，不要提交 Git。
+>
+> 模型说明：小米已于 2026-06-30 停用 `mimo-v2-tts`，替代为 `mimo-v2.5-tts`。本项目只使用 V2.5 三模型（`mimo-v2.5-tts` / `-voicedesign` / `-voiceclone`）；旧的 `MiMo-V2-TTS` fallback 已移除，`enable_fallback` / `force_fallback` 字段保留为兼容 no-op，旧模型代码会自动映射到 `MiMo-V2.5-TTS`。
 
 ## Documentation
 
@@ -120,6 +151,7 @@ python -m pytest tests -q          # 单元测试 (SQLite + mock)
 | [Development](docs/development.md) | 开发说明与架构 |
 | [Deployment](docs/deployment.md) | 部署指南 |
 | [Voice Clone Workflow](docs/voice-clone-workflow.md) | 音色克隆工作流 |
+| [Local Handoff 2026-12-27](docs/local-handoff-2026-12-27.md) | 本轮修改、验证和复测交接 |
 
 ## License
 

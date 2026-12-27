@@ -87,9 +87,13 @@ def _resolve_generation_context(session, task, requested_model_code: str) -> tup
         if not source:
             raise RuntimeError(f"Clone source not found for voice profile {profile.id}")
 
-        from app.services.voice_service import _normalize_clone_audio_source
+        if settings.PROVIDER_MODE == "mimo":
+            from app.services.voice_service import _normalize_clone_audio_source
 
-        normalized_source = _run_async(_normalize_clone_audio_source(source.source_audio_url))
+            normalized_source = _run_async(_normalize_clone_audio_source(source.source_audio_url))
+        else:
+            # Mock mode stays offline; the mock provider ignores the source.
+            normalized_source = source.source_audio_url
         return "MiMo-V2.5-TTS-VoiceClone", normalized_source, True, None
 
     if profile.profile_type == "designed":
@@ -339,8 +343,14 @@ def _execute_segmented_generation(session, task, storage, make_key):
 
 
 def _execute_tts_generation(session, task, storage, make_key):
-    """Core TTS generation with automatic fallback. Modifies task in-place."""
-    # Check if task has segments (long text)
+    """Core TTS generation. Modifies task in-place.
+
+    There is deliberately no model fallback: the former fallback model
+    mimo-v2-tts was retired by Xiaomi on 2026-06-30 (replacement
+    mimo-v2.5-tts), so a primary failure now fails the task instead of
+    calling a retired model name. The enable_fallback API field is kept
+    as a deprecated no-op for client compatibility.
+    """
     segments = session.execute(
         select(TTSTaskSegment).where(TTSTaskSegment.task_id == task.id)
     ).scalars().all()
@@ -349,50 +359,17 @@ def _execute_tts_generation(session, task, storage, make_key):
         return
 
     provider_name = "mimo" if settings.PROVIDER_MODE == "mimo" else "mock"
-    primary_model = task.model_code
-
-    try:
-        audio_url, audio_duration_ms, provider_task_id, actual_model_code, disable_fallback = _execute_single_model(
-            session, task, primary_model, provider_name, storage, make_key
-        )
-        task.status = "succeeded"
-        task.final_model_code = actual_model_code
-        task.audio_url = audio_url
-        task.audio_duration_ms = audio_duration_ms
-        task.finished_at = datetime.now(timezone.utc)
-        return
-
-    except Exception as primary_exc:
-        logger.warning(f"Task {task.id} primary model {primary_model} failed: {primary_exc}")
-
-        # Attempt fallback if enabled
-        enable_fallback = getattr(task, "_enable_fallback", True)
-        if not enable_fallback:
-            raise
-
-        fallback_model = "MiMo-V2-TTS"
-        if primary_model == fallback_model:
-            raise  # Already the fallback model, give up
-
-        logger.info(f"Task {task.id} falling back to {fallback_model}")
-        try:
-            audio_url, audio_duration_ms, provider_task_id, actual_model_code, _ = _execute_single_model(
-                session, task, fallback_model, provider_name, storage, make_key
-            )
-            task.status = "succeeded"
-            task.final_model_code = actual_model_code
-            task.fallback_used = 1
-            task.audio_url = audio_url
-            task.audio_duration_ms = audio_duration_ms
-            task.finished_at = datetime.now(timezone.utc)
-            return
-
-        except Exception as fallback_exc:
-            logger.error(f"Task {task.id} fallback also failed: {fallback_exc}")
-            raise fallback_exc from primary_exc
+    audio_url, audio_duration_ms, provider_task_id, actual_model_code, _ = _execute_single_model(
+        session, task, task.model_code, provider_name, storage, make_key
+    )
+    task.status = "succeeded"
+    task.final_model_code = actual_model_code
+    task.audio_url = audio_url
+    task.audio_duration_ms = audio_duration_ms
+    task.finished_at = datetime.now(timezone.utc)
 
 
-def _execute_task(task_id: int, enable_fallback: bool = True):
+def _execute_task(task_id: int, enable_fallback: bool = False):  # deprecated no-op
     """Execute a TTS task synchronously. Used by both Celery and sync executor."""
     session = SyncSession()
     try:
@@ -402,8 +379,6 @@ def _execute_task(task_id: int, enable_fallback: bool = True):
 
         task.status = "running"
         task.started_at = datetime.now(timezone.utc)
-        # Stash fallback flag for _execute_tts_generation
-        task._enable_fallback = enable_fallback
         session.commit()
 
         storage, make_key = _get_storage()
@@ -436,13 +411,13 @@ def _execute_task(task_id: int, enable_fallback: bool = True):
 @celery_app.task(bind=True, name="tts.generate", max_retries=2, default_retry_delay=5)
 def generate_tts(self, task_id: int) -> dict:
     """Celery task entry point for TTS generation."""
-    result = _execute_task(task_id, enable_fallback=True)
+    result = _execute_task(task_id)
     if result.get("status") == "failed" and self.request.retries < self.max_retries:
         raise self.retry(exc=Exception(result.get("error", "unknown")))
     return result
 
 
-def run_tts_sync(task_id: int, enable_fallback: bool = True) -> None:
+def run_tts_sync(task_id: int, enable_fallback: bool = False) -> None:  # deprecated no-op
     """Run TTS generation in a background thread (for non-Celery environments)."""
     def _worker():
         _execute_task(task_id, enable_fallback=enable_fallback)

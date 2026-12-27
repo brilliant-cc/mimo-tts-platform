@@ -159,7 +159,7 @@
 | `mock` | 不调用真实 API，生成测试音调音频 |
 | `mimo` | 调用真实 MiMo API |
 
-开发建议：默认用 `mock` 跑全量测试，验证真实链路时切到 `mimo`。
+开发建议：默认用 `mock` 跑全量测试，验证真实链路时切到 `mimo`。真实 MiMo 请求使用 `Authorization: Bearer <MIMO_API_KEY>`，不再使用 `api-key` 请求头。
 
 ## 数据与状态约定
 
@@ -245,7 +245,7 @@ $env:RUN_REAL_MIMO_TESTS="true"
 python -m pytest tests/test_mimo_integration.py -vv -s
 ```
 
-不开环境变量时测试会跳过。
+不开环境变量时测试会跳过。2026-12-27 的本地结果为 **35 passed / 4 skipped**；真实调用已确认返回 `mimo-v2.5-tts`。
 
 ## 当前任务执行方式
 
@@ -264,3 +264,17 @@ TTS 任务执行在 `backend/app/tasks/tts_tasks.py`：
 - `_resolve_generation_context()`：解析音色和模型
 - `_generate_segments()`：分段生成
 - `_concat_audio_files()`：ffmpeg 拼接
+
+
+## 本轮前端修复
+
+2026-12-27 已处理：
+
+- `workspace/page.tsx`：`useSearchParams` 使用 `Suspense` 包裹，修复任务加载 effect 依赖和同步初始化。
+- `NicknamePrompt.tsx`：改用 `useSyncExternalStore` 读取外部存储。
+- `StyleControls.tsx`：修复 JSX 引号转义。
+- `VoiceCloneTab.tsx`：直接从 `initialAudioUrl` 初始化 state，避免 effect 内同步 setState。
+
+## Provider 与模型弃用规则
+
+`mimo-v2-tts` 已于 2026-06-30 停用。项目只调用 V2.5 的 TTS、VoiceDesign、VoiceClone 三个模型；`enable_fallback` 和 `force_fallback` 只保留兼容字段，不会触发旧模型调用。旧模型代码会在 schema/provider 层规范化为 `MiMo-V2.5-TTS`。

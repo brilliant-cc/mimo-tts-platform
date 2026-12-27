@@ -2,7 +2,6 @@
 
 const MODELS = [
   { value: "MiMo-V2.5-TTS", label: "MiMo-V2.5-TTS（主模型）" },
-  { value: "MiMo-V2-TTS", label: "MiMo-V2-TTS（降级备用）" },
 ];
 
 interface ModelSelectorProps {
