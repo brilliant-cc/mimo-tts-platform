@@ -82,3 +82,7 @@ docs/workflow.md
 # ============ Personal local deployment helpers ============
 scripts/deploy.ps1
 scripts/deploy.sh
+
+.chrome-muse-profile/
+docs.zip
+smoke_download.wav
