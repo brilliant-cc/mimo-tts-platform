@@ -4,22 +4,27 @@
 
 ## Features
 
-- **预置音色** — 8 个官方音色（中文：冰糖、茉莉、苏打、白桦；英文：Mia、Chloe、Milo、Dean），后端启动时自动幂等种子到数据库，开箱即用；系统音色对所有用户可见，普通用户不可删除/改名。不选音色时走 provider 默认音色（中文集群为冰糖）
-- **音色克隆** — 上传音频或浏览器录音，克隆后直接生成
-- **音色设计** — 通过文字描述 AI 生成全新音色
-- **风格控制** — 内联标签 `(开心)` `(东北话)` `(唱歌)`、导演模式、自然语言描述
-- **长文本** — 超 2500 字自动分段生成并拼接
-- **团队协作** — 音色发布共享，用户数据隔离
+* **预置音色** — 8 个官方音色（中文：冰糖、茉莉、苏打、白桦；英文：Mia、Chloe、Milo、Dean），后端启动时自动幂等种子到数据库，开箱即用；系统音色对所有用户可见，普通用户不可删除/改名。不选音色时走 provider 默认音色（中文集群为冰糖）
+
+* **音色克隆** — 上传音频或浏览器录音，克隆后直接生成
+
+* **音色设计** — 通过文字描述 AI 生成全新音色
+
+* **风格控制** — 内联标签 `(开心)` `(东北话)` `(唱歌)`、导演模式、自然语言描述
+
+* **长文本** — 超 2500 字自动分段生成并拼接
+
+* **团队协作** — 音色发布共享，用户数据隔离
 
 ## Tech Stack
 
-| Layer | Stack |
-|-------|-------|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zustand |
-| Backend | FastAPI, SQLAlchemy (async), Alembic, httpx |
-| Database | SQLite (lite) / MySQL 8.0 |
-| Task Queue | Background threads (lite) / Celery + Redis |
-| Storage | Local filesystem / S3-compatible |
+| Layer      | Stack                                                     |
+| ---------- | --------------------------------------------------------- |
+| Frontend   | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zustand |
+| Backend    | FastAPI, SQLAlchemy (async), Alembic, httpx               |
+| Database   | SQLite (lite) / MySQL 8.0                                 |
+| Task Queue | Background threads (lite) / Celery + Redis                |
+| Storage    | Local filesystem / S3-compatible                          |
 
 ## Quick Start
 
@@ -28,7 +33,7 @@
 **Prerequisites:** Python >= 3.11, Node.js >= 18
 
 ```bash
-git clone git@github.com:Chen-2005/MIMO.git mimo
+git@github.com:brilliant-cc/mimo-tts-platform.git
 cd mimo
 ```
 
@@ -137,7 +142,7 @@ python -m pytest tests/test_mimo_integration.py -k "short_text" -vv -s
 python -m pytest tests/test_mimo_integration.py -k "long_text" -vv -s
 ```
 
-真实集成测试默认跳过。**目前不要直接运行整份 `test_mimo_integration.py`**：音色克隆用例需要 `backend/test_audio.wav`，且其审批预期尚未同步到当前自动通过实现。前端网页实测时，先按 [docs/development.md](docs/development.md) 启动真实模式后端，再在 `frontend` 目录运行 `npm run dev`。
+真实集成测试默认跳过。**目前不要直接运行整份** **`test_mimo_integration.py`**：音色克隆用例需要 `backend/test_audio.wav`，且其审批预期尚未同步到当前自动通过实现。前端网页实测时，先按 [docs/development.md](docs/development.md) 启动真实模式后端，再在 `frontend` 目录运行 `npm run dev`。
 
 > 鉴权说明：真实 MiMo 请求统一使用 `Authorization: Bearer <MIMO_API_KEY>`；Key 只保存在本地环境变量中，不要提交 Git。
 >
@@ -145,14 +150,14 @@ python -m pytest tests/test_mimo_integration.py -k "long_text" -vv -s
 
 ## Documentation
 
-| Doc | Description |
-|-----|-------------|
-| [API Reference](docs/api.md) | REST API 接口文档 |
-| [Development](docs/development.md) | 开发说明与架构 |
-| [Deployment](docs/deployment.md) | 部署指南 |
-| [Voice Clone Workflow](docs/voice-clone-workflow.md) | 音色克隆工作流 |
-| [Local Handoff 2026-12-27](docs/local-handoff-2026-12-27.md) | 本轮修改、验证和复测交接 |
+| Doc                                                          | Description   |
+| ------------------------------------------------------------ | ------------- |
+| [API Reference](docs/api.md)                                 | REST API 接口文档 |
+| [Development](docs/development.md)                           | 开发说明与架构       |
+| [Deployment](docs/deployment.md)                             | 部署指南          |
+| [Voice Clone Workflow](docs/voice-clone-workflow.md)         | 音色克隆工作流       |
+| [Local Handoff 2026-12-27](docs/local-handoff-2026-12-27.md) | 本轮修改、验证和复测交接  |
 
 ## License
 
-内部项目，仅限团队使用。
+MIT
