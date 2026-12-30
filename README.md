@@ -37,7 +37,7 @@ git clone git@github.com:brilliant-cc/mimo-tts-platform.git mimo
 cd mimo
 ```
 
-**Backend:**
+**Backend (Bash / macOS / Linux):**
 
 ```bash
 cd backend
@@ -54,6 +54,31 @@ EOF
 alembic upgrade head
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+**Backend (Windows PowerShell):**
+
+```powershell
+cd backend
+if (-not (Test-Path .venv)) { python -m venv .venv }
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python -m pip install aiosqlite
+
+if (-not (Test-Path .env)) {
+@'
+DATABASE_URL=sqlite+aiosqlite:///test.db
+PROVIDER_MODE=mock
+CELERY_ENABLED=false
+LOCAL_STORAGE_PATH=./storage
+DEBUG=true
+'@ | Set-Content -Encoding ascii .env
+}
+
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+> PowerShell 示例只会在 `backend/.env` 不存在时创建 mock 配置。如果已配置真实 MiMo，请保留现有文件，按下方「前后端真实端到端测试」启动。上方 Bash 示例会覆盖 `.env`，不要用它改写现有配置。
 
 **Frontend:**
 
@@ -116,6 +141,30 @@ python -m pytest tests -q          # 单元测试 (SQLite + mock)
 ```
 
 最新本地验证（2026-12-27）：后端 **35 passed / 4 skipped**；前端 `npm run lint` 为 **0 errors / 0 warnings**，`npm run build` 通过。
+
+### Windows PowerShell：前后端真实端到端测试
+
+此测试从浏览器页面提交请求，由后端调用真实 MiMo。需要打开两个 PowerShell 窗口；确认 `backend/.env` 已配置 `PROVIDER_MODE=mimo`、`MIMO_API_BASE` 和 `MIMO_API_KEY`。保留现有配置，不要用 mock 示例重建 `.env`。
+
+**窗口一：启动后端**
+
+```powershell
+cd D:\mimo\backend
+.\.venv\Scripts\Activate.ps1
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+如果还没有虚拟环境，首次先在 `backend` 目录运行 `python -m venv .venv`，再激活并安装依赖：`python -m pip install -e ".[dev]"` 和 `python -m pip install aiosqlite`。以后新开终端只需重新激活虚拟环境。
+
+**窗口二：启动前端**
+
+```powershell
+cd D:\mimo\frontend
+npm run dev
+```
+
+打开 `http://localhost:3000`，提交短文本，确认任务完成并试听/下载音频。真实调用会消耗 API 配额并在本地留下任务和音频。网页端到端测试不需要设置 `RUN_REAL_MIMO_TESTS`；该变量只用于下方 pytest 真实集成测试。结束后两个窗口分别按 `Ctrl+C` 停止服务。
 
 ### Lite/mock 回归测试（不调用真实 API）
 
